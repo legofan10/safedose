@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SafeDose: check a pill</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e1e4e8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SafeDose">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="solo">
+<main id="app"></main>
+<script src="tablet.js"></script><script src="common.js"></script><script src="app.js"></script>
+<script>
+  // With a key in the address (the link server.py prints) the app reads real photos. Without one it runs on a drawn pill.
+  SafeDose.app = SafeDose.mountApp(document.getElementById("app"), { live: new URLSearchParams(location.search).get("key") || "" });
+</script>
+</body>
+</html>

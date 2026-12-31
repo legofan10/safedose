@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SafeDose: the science</title>
+<meta name="description" content="Zoom into a SafeDose coat, move the light, inspect one flake and see why no two tablets match.">
+<!-- Keeps the site off search engines. The direct link still works for judges. Delete this line when you want to be found. -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e1e4e8">
+<meta property="og:title" content="SafeDose: the science">
+<meta property="og:description" content="Zoom into a SafeDose coat, move the light, inspect one flake and see why no two tablets match.">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <a class="brand" href="index.html" aria-label="SafeDose home"><svg class="word" viewBox="0 0 741 132" aria-hidden="true"><path d="M84.0 41.2L84.0 24.2L42.0 0.0L0.0 24.2L0.0 52.0L57.0 87.9L57.0 92.2L42.0 100.8L27.0 92.2L27.0 77.2L0.0 92.8L0.0 107.8L42.0 132.0L84.0 107.8L84.0 80.0L27.0 44.1L27.0 39.8L42.0 31.2L57.0 39.8L57.0 56.8ZM97.0 24.2L139.0 0.0L181.0 24.2L181.0 132.0L154.0 132.0L154.0 98.0L124.0 98.0L124.0 132.0L97.0 132.0ZM124.0 39.8L124.0 74.0L154.0 74.0L154.0 39.8L139.0 31.2ZM194.0 0.0L272.0 0.0L256.4 27.0L221.0 27.0L221.0 52.0L260.0 52.0L244.4 79.0L221.0 79.0L221.0 116.4L194.0 132.0ZM283.0 0.0L361.0 0.0L345.4 27.0L310.0 27.0L310.0 52.0L349.0 52.0L333.4 79.0L310.0 79.0L310.0 105.0L345.4 105.0L361.0 132.0L283.0 132.0ZM372.0 0.0L410.0 0.0L456.0 26.2L456.0 105.8L410.0 132.0L372.0 132.0ZM399.0 27.0L399.0 105.0L404.0 105.0L429.0 93.2L429.0 38.8L404.0 27.0ZM469.0 24.2L511.0 0.0L553.0 24.2L553.0 107.8L511.0 132.0L469.0 107.8ZM496.0 39.8L496.0 92.2L511.0 100.8L526.0 92.2L526.0 39.8L511.0 31.2ZM650.0 41.2L650.0 24.2L608.0 0.0L566.0 24.2L566.0 52.0L623.0 87.9L623.0 92.2L608.0 100.8L593.0 92.2L593.0 77.2L566.0 92.8L566.0 107.8L608.0 132.0L650.0 107.8L650.0 80.0L593.0 44.1L593.0 39.8L608.0 31.2L623.0 39.8L623.0 56.8ZM663.0 0.0L741.0 0.0L725.4 27.0L690.0 27.0L690.0 52.0L729.0 52.0L713.4 79.0L690.0 79.0L690.0 105.0L725.4 105.0L741.0 132.0L663.0 132.0Z"/></svg></a>
+  <button class="menu" id="menu" aria-expanded="false" aria-controls="links">Menu</button>
+  <nav id="links" aria-label="Pages"><a href="problem.html">The problem</a><a href="history.html">What’s been tried</a><a href="how.html">How it works</a><a href="journey.html">The app</a><a href="making.html">How it’s made</a><a href="science.html" aria-current="page">The science</a><a href="about.html">About us</a></nav>
+</header>
+
+<nav class="pack" id="pack" aria-label="Parts of this page">
+  <a href="#explore"><span>A closer look</span></a><a href="#scale"><span>True size</span></a><a href="#angles"><span>Why angle matters</span></a><a href="#flake"><span>One flake</span></a><a href="#unique"><span>No two match</span></a>
+</nav>
+
+<main id="main">
+
+<!-- ============ EXPLORER ============ -->
+<section class="dark explorer" id="explore">
+  <canvas id="c-ex" aria-label="A coated tablet in 3D. Drag or use the arrow keys to turn it."></canvas>
+  <div class="wrap ex-copy"><h1>A closer look at the coat</h1><p class="lead" id="ex-text" aria-live="polite"></p></div>
+  <div class="ex-bar"><div class="views" role="group" aria-label="Pick an angle">
+    <button data-v="front">Front</button><button data-v="tilt">Tilted</button><button data-v="edge">Edge-on</button><button data-v="close">Close up</button><button data-v="layers">Layers apart</button></div>
+    <label class="slide"><span>Flashlight</span><input id="ex-light" type="range" min="-100" max="100" value="20"></label></div>
+</section>
+
+<!-- ============ TRUE SCALE ============ -->
+<section class="wrap block" id="scale">
+  <div class="head"><h2>The whole coat is thinner than a red blood cell is wide</h2>
+    <p class="lead">This is a slice through the tablet, drawn at true scale. At first you won’t see a coat at all. Keep zooming.</p></div>
+  <div class="scope"><canvas id="c-scale" aria-label="Cross-section of the tablet at true scale"></canvas></div>
+  <label class="slide"><span>Zoom</span><input id="zoom" type="range" min="0" max="1000" value="0"><output id="zoom-out">1×</output></label>
+  <p class="where" id="zoom-text" aria-live="polite"></p>
+  <p class="note">These are planned sizes: about 2.5 µm of base coat and 2 µm of top coat. We’ll know the real ones once we weigh coated tablets. A µm, or micrometer, is a thousandth of a millimeter.</p>
+</section>
+
+<!-- ============ ANGLES ============ -->
+<section class="dark" id="angles">
+  <div class="wrap block">
+    <div class="head"><h2>Why angle is the hard part to fake</h2>
+      <p class="lead">A flake only flashes when it faces halfway between the flashlight and the camera. Lean it by one degree and its reflection swings by two. The coat bends light on the way out, which stretches that to about three.</p></div>
+    <div class="optics">
+      <svg id="opt" viewBox="0 0 560 400" role="img" aria-label="A flashlight on the left, a camera on the right and one flake below them"></svg>
+      <div>
+        <label class="slide"><span>Flashlight angle</span><input id="o-light" type="range" min="-70" max="-6" value="-52"><output id="o-light-v"></output></label>
+        <label class="slide"><span>Flake lean</span><input id="o-lean" type="range" min="-14" max="14" value="-4"><output id="o-lean-v"></output></label>
+        <svg id="opt-plot" viewBox="0 0 440 220" role="img" aria-label="Brightness of the flake and of a printed dot as the flashlight moves"></svg>
+        <p id="opt-text" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ONE FLAKE ============ -->
+<section class="soft" id="flake">
+  <div class="wrap block">
+    <div class="head"><h2>Pick a flake to see its record</h2><p class="lead">The camera takes five photos with the light in five places. Tap any flake to see what gets recorded about it.</p></div>
+    <div class="bench">
+      <div class="view"><canvas id="c-flake" aria-label="Coated tablet. Tap a flake to inspect it."></canvas><i class="ring" id="ring"></i></div>
+      <div class="panel">
+        <div class="seg" role="group" aria-label="Light position" id="five"><button data-l="0">1</button><button data-l="1">2</button><button data-l="2">3</button><button data-l="3">4</button><button data-l="4">5</button></div>
+        <dl class="facts"><div><dt>Place</dt><dd id="f-place"></dd></div><div><dt>Color</dt><dd id="f-color"></dd></div><div><dt>Lean</dt><dd id="f-lean"></dd></div></dl>
+        <h3>Its flash under each light</h3>
+        <div class="fbars" id="fbars"></div>
+        <p class="note">There are about 170 flakes on this tablet, and each one has its own set of bars. A printed copy gives nearly the same bar five times. Our print check looks for exactly that: it works out how far each point drops from its brightest bar to its shortest.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ UNIQUE ============ -->
+<section class="wrap block" id="unique">
+  <div class="head"><h2>Try to find two pills that match</h2><p class="lead">Twelve tablets, coated at random. Pick any two and lay one over the other.</p></div>
+  <div class="wall" id="wall"></div>
+  <div class="overlay"><canvas id="c-over" aria-hidden="true"></canvas><div><p class="verdict" id="u-text" aria-live="polite"></p><p id="u-more"></p>
+    <p class="cta left"><button class="btn" id="u-same">Scan one tablet twice</button><button class="text" id="u-new">Coat twelve more</button></p></div></div>
+  <figure class="chart"><figcaption><h3>We ran 39,800 of those comparisons</h3><p>Share of flakes that matched in place and color, for 200 simulated tablets</p></figcaption>
+    <div class="plot"><svg id="hist" viewBox="0 0 960 340" role="img" aria-label="Two separate groups. Different tablets matched on 0 to 9 percent of flakes. The same tablet scanned twice matched on 67 to 98 percent. The pass line is at 35 percent."></svg><div class="tip" id="tip" hidden></div></div>
+    <details class="tbl"><summary>See the numbers</summary><table><thead><tr><th>Comparison</th><th>How many</th><th>Lowest</th><th>Average</th><th>Highest</th></tr></thead><tbody><tr><th>Different tablets</th><td>39,800</td><td>0%</td><td>2.8%</td><td>9.1%</td></tr><tr><th>Same tablet, scanned twice</th><td>200</td><td>67.8%</td><td>91.4%</td><td>Under 99%</td></tr></tbody></table></details>
+    <p class="note">Simulated, not measured. The pairs share tablets, so they aren’t 39,800 separate tests. The fair way to say it: 0 of 200 scans matched a wrong record, which puts the false-match rate under about 1 in 67 for one scan checked against 199 others. A real system needs far more testing than that.</p>
+  </figure>
+</section>
+
+<section class="doors one"><a href="about.html"><img src="img/macro.jpg" alt="Computer render of a coated tablet, close up" loading="lazy"><b>Next: about us</b><span>Meet the two of us and find out why we started.</span></a></section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top"><a class="brand" href="index.html" aria-label="SafeDose home"><svg class="word" viewBox="0 0 741 132" aria-hidden="true"><path d="M84.0 41.2L84.0 24.2L42.0 0.0L0.0 24.2L0.0 52.0L57.0 87.9L57.0 92.2L42.0 100.8L27.0 92.2L27.0 77.2L0.0 92.8L0.0 107.8L42.0 132.0L84.0 107.8L84.0 80.0L27.0 44.1L27.0 39.8L42.0 31.2L57.0 39.8L57.0 56.8ZM97.0 24.2L139.0 0.0L181.0 24.2L181.0 132.0L154.0 132.0L154.0 98.0L124.0 98.0L124.0 132.0L97.0 132.0ZM124.0 39.8L124.0 74.0L154.0 74.0L154.0 39.8L139.0 31.2ZM194.0 0.0L272.0 0.0L256.4 27.0L221.0 27.0L221.0 52.0L260.0 52.0L244.4 79.0L221.0 79.0L221.0 116.4L194.0 132.0ZM283.0 0.0L361.0 0.0L345.4 27.0L310.0 27.0L310.0 52.0L349.0 52.0L333.4 79.0L310.0 79.0L310.0 105.0L345.4 105.0L361.0 132.0L283.0 132.0ZM372.0 0.0L410.0 0.0L456.0 26.2L456.0 105.8L410.0 132.0L372.0 132.0ZM399.0 27.0L399.0 105.0L404.0 105.0L429.0 93.2L429.0 38.8L404.0 27.0ZM469.0 24.2L511.0 0.0L553.0 24.2L553.0 107.8L511.0 132.0L469.0 107.8ZM496.0 39.8L496.0 92.2L511.0 100.8L526.0 92.2L526.0 39.8L511.0 31.2ZM650.0 41.2L650.0 24.2L608.0 0.0L566.0 24.2L566.0 52.0L623.0 87.9L623.0 92.2L608.0 100.8L593.0 92.2L593.0 77.2L566.0 92.8L566.0 107.8L608.0 132.0L650.0 107.8L650.0 80.0L593.0 44.1L593.0 39.8L608.0 31.2L623.0 39.8L623.0 56.8ZM663.0 0.0L741.0 0.0L725.4 27.0L690.0 27.0L690.0 52.0L729.0 52.0L713.4 79.0L690.0 79.0L690.0 105.0L725.4 105.0L741.0 132.0L663.0 132.0Z"/></svg></a><p id="contact" hidden></p></div>
+    <p class="foot-links"><a href="problem.html">The problem</a><a href="history.html">What’s been tried</a><a href="how.html">How it works</a><a href="journey.html">The app</a><a href="making.html">How it’s made</a><a href="science.html">The science</a><a href="about.html">About us</a></p>
+    <p>SafeDose is a student research project. It isn’t a medical device and can’t show that a pill is safe to take. If you think someone has overdosed, call 911.</p>
+    <p>Site, reader app and computer model built with help from Claude (Anthropic, <a href="https://claude.com">claude.com</a>), December 2026. Pictures of tablets and machines are computer renders, not photos. Typefaces: Unbounded and Onest, SIL Open Font License. The SafeDose lettering is our own.</p>
+    <p>© 2026 SafeDose</p>
+  </div>
+</footer>
+<script src="config.js"></script><script src="tablet.js"></script><script src="common.js"></script><script src="science.js"></script>
+</body>
+</html>
