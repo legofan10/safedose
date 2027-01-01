@@ -25,8 +25,24 @@
       ["Every package got a number", "A new federal law required drug makers to put a product identifier on each package and each case of medicine.", "The protection went on the <b>package</b>.", "box", "https://www.law.cornell.edu/uscode/text/21/360eee-1", "21 U.S.C. 360eee-1"],
       ["Fake pills arrived with no package at all", "In western states, Washington included, the share of overdose deaths with signs of counterfeit pills went from 4.7% in mid-2019 to 14.7% at the end of 2021.", "These pills had <b>no package</b> to protect.", "none", "https://www.cdc.gov/mmwr/volumes/72/wr/mm7235a3.htm", "CDC, 2023"],
       ["Protect the pill itself", "The pill is the one part of the medicine that always reaches the patient, so that’s where we want to put the proof.", "The protection goes on the <b>pill</b>.", "tablet", "", ""]], Y = ["1982", "2003", "2013", "2021", "Next"];
-    const b = $$(".years button"), art = $("#h-art"), s = $("#h-range"), show = i => { const [t, p, f, on, u, q] = H[i]; s.value = i; s.setAttribute("aria-valuetext", Y[i]); b.forEach((x, k) => x.setAttribute("aria-pressed", k === i)); $("#h-year").textContent = Y[i]; $("#h-title").textContent = t; $("#h-text").textContent = p; $("#h-fix").innerHTML = f; $("#h-src").innerHTML = u ? `Source: <a href="${u}">${q}</a>` : ""; art.dataset.on = on; art.dataset.i = i; };
-    b.forEach((x, i) => x.addEventListener("click", () => show(i))); s.addEventListener("input", () => show(+s.value)); show(0);
+    const b = $$(".years button"), art = $("#h-art"), s = $("#h-range"), ride = $("#ride"), pin = $("#ride .ride-pin"), skip = $("#onward"), moving = [$("#h-year"), art, $("#h-title").parentElement]; let cur = -1, held = false, aim = 0, aimed = -1e9;
+    const show = i => {
+      if (i === cur) return; const [t, p, f, on, u, q] = H[i], way = i > cur ? 1 : -1; s.setAttribute("aria-valuetext", Y[i]); b.forEach((x, k) => x.setAttribute("aria-pressed", k === i)); $("#h-year").textContent = Y[i]; $("#h-title").textContent = t; $("#h-text").textContent = p; $("#h-fix").innerHTML = f; $("#h-src").innerHTML = u ? `Source: <a href="${u}">${q}</a>` : ""; art.dataset.on = on; art.dataset.i = i;
+      if (cur >= 0 && !still) moving.forEach((e, k) => e.animate([{ opacity: 0, translate: `${way * (k ? 26 : 90)}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" })); cur = i;
+    };
+    // The page holds still here while scrolling moves the slider. On very short screens it doesn't pin, and the slider works by hand.
+    const room = () => ride.offsetHeight - pin.offsetHeight, put = v => { s.value = v; s.style.setProperty("--p", v * 25 + "%"); };
+    const go = (v, how) => { if (room() < 200) { put(v); show(Math.round(v)); } else scrollTo({ top: ride.getBoundingClientRect().top + scrollY + (0.05 + 0.225 * v) * room(), behavior: how || (still ? "instant" : "smooth") }); };
+    const step = k => { const now = performance.now(); aim = clamp((now - aimed < 700 ? aim : cur) + k, 0, 4); aimed = now; go(aim); };
+    s.step = "any"; b.forEach((x, i) => x.addEventListener("click", () => go(i)));
+    s.addEventListener("input", () => { held = true; put(+s.value); show(Math.round(s.value)); go(+s.value, "instant"); });
+    s.addEventListener("change", () => { held = false; go(Math.round(s.value)); });
+    s.addEventListener("keydown", e => { const k = { ArrowRight: 1, ArrowUp: 1, PageUp: 1, ArrowLeft: -1, ArrowDown: -1, PageDown: -1, Home: -9, End: 9 }[e.key]; if (k) { e.preventDefault(); step(k); } });
+    put(0); show(0);
+    onScroll(() => {
+      const r = ride.getBoundingClientRect(), long = room() >= 200; skip.classList.toggle("on", long && r.top < innerHeight * 0.5 && r.bottom > innerHeight * 0.98); if (!long || held) return;
+      const v = 4 * clamp((-r.top / room() - 0.05) / 0.9), k = Math.floor(v); put(still ? Math.round(v) : k + ease(clamp((v - k - 0.2) / 0.6))); show(Math.round(v));      // rests a moment on each year
+    });
   }
 
   /* ---------- the Lipitor case: drag the pill along ---------- */
@@ -35,6 +51,9 @@
     const s = $("#case-range"), pill = $("#case-pill"), show = i => { s.setAttribute("aria-valuetext", S[i][0]); $("#case-h").textContent = S[i][0]; $("#case-p").textContent = S[i][1]; pill.style.transform = `translateX(${[90, 295, 500, 705, 910][i]}px)`; $$("#case-map .stop").forEach((g, k) => { g.classList.toggle("on", k === i); g.classList.toggle("past", k < i); }); };
     s.addEventListener("input", () => show(+s.value)); show(0);
   }
+
+  /* ---------- picture links: the light follows the pointer across each one ---------- */
+  $$(".grid a").forEach(a => a.addEventListener("pointermove", e => { const r = a.getBoundingClientRect(); a.style.setProperty("--mx", (e.clientX - r.left) / r.width * 100 + "%"); a.style.setProperty("--my", (e.clientY - r.top) / r.height * 100 + "%"); }, { passive: true }));
 
   /* ---------- the story: lines light up as you scroll ---------- */
   { const l = $$("#story .say p"); onScroll(() => l.forEach(p => { const y = p.getBoundingClientRect().top / innerHeight; p.style.opacity = still ? 1 : clamp((0.92 - y) / 0.3, 0.14, 1); })); }
