@@ -45,16 +45,16 @@
       float g=h(floor(vO*170.))-.5;
       vec3 c=uBody*(uAmb+(1.-uAmb)*pow(dif,1.25))*(1.+.055*g)+vec3(.10)*spec+uBody*fr*.10;
       gl_FragColor=vec4(c,1.); }`;
-  const FLAKE_V = HEAD + `attribute vec3 aC,aN,aCol; attribute vec2 aS; attribute float aD; uniform float uFall,uPrint,uUp; varying vec3 vCol; varying float vG,vA;
-    void main(){ float t=clamp((uFall*1.6-aD*.6),0.,1.); float up=(1.-t)*(1.-t)*2.1; vA=smoothstep(0.,.12,t);
+  const FLAKE_V = HEAD + `attribute vec3 aC,aN,aCol; attribute vec2 aS; attribute float aD; uniform float uFall,uPrint,uUp,uDrop; varying vec3 vCol; varying float vG,vA;
+    void main(){ float t=clamp((uFall*1.6-aD*.6),0.,1.); float up=(1.-t)*(1.-t)*2.1*uDrop; vA=smoothstep(0.,.12,t);
       vec3 u=normalize(cross(vec3(0.,1.,0.),aN)), w=cross(aN,u); vec3 c=uRot*(aC+vec3(0.,0.,up+uUp));
       float sp=up*5.; vec3 off=u*aS.x*cos(sp)+w*aS.y; vec3 p=c+uRot*off;
       vG=mix(flash(c,uRot*aN,uLight),flash(aC,aN,uRef),uPrint); vCol=aCol; gl_Position=clip(p); }`;
   const FLAKE_F = `precision highp float; varying vec3 vCol; varying float vG,vA; uniform float uPrint,uDim;
     void main(){ vec3 lit=mix(vCol*uDim, mix(vCol,vec3(1.),.65)*1.25, vG), ink=mix(vCol*.62,mix(vCol,vec3(1.),.25)*.86,vG);
       float a=vA*mix(.42+.58*vG,.8,uPrint); gl_FragColor=vec4(mix(lit,ink,uPrint)*a,a); }`;
-  const GLOW_V = HEAD + `attribute vec3 aC,aN,aCol; attribute float aSize,aD; uniform float uFall,uPx,uUp; varying vec3 vCol; varying float vG;
-    void main(){ float t=clamp((uFall*1.6-aD*.6),0.,1.); vec3 c=uRot*(aC+vec3(0.,0.,(1.-t)*(1.-t)*2.1+uUp));
+  const GLOW_V = HEAD + `attribute vec3 aC,aN,aCol; attribute float aSize,aD; uniform float uFall,uPx,uUp,uDrop; varying vec3 vCol; varying float vG;
+    void main(){ float t=clamp((uFall*1.6-aD*.6),0.,1.); vec3 c=uRot*(aC+vec3(0.,0.,(1.-t)*(1.-t)*2.1*uDrop+uUp));
       vG=flash(c,uRot*aN,uLight)*smoothstep(0.,.12,t); vCol=aCol; gl_Position=clip(c); gl_PointSize=vG<.03?0.:min(90.,aSize*uPx*(3.+9.*vG)); }`;
   const GLOW_F = `precision highp float; varying vec3 vCol; varying float vG;
     void main(){ float d=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-d),2.6)*vG*.75; gl_FragColor=vec4(vCol*a,0.); }`;
@@ -98,7 +98,7 @@
   class Tablet {
     constructor(canvas, o = {}) {
       this.canvas = canvas;
-      Object.assign(this, { light: [0.6, 0.9, 3.4], rx: 0, ry: 0, scale: 0.8, off: [0, 0], body: [0.93, 0.94, 0.95], amb: 0.3, dim: 0.62, print: 0, apart: 0, fall: 1, coat1: 1, coat2: 1, showFilm: false }, o);
+      Object.assign(this, { light: [0.6, 0.9, 3.4], rx: 0, ry: 0, scale: 0.8, off: [0, 0], body: [0.93, 0.94, 0.95], amb: 0.3, dim: 0.62, print: 0, apart: 0, fall: 1, coat1: 1, coat2: 1, showFilm: false, drop: 0, mist: false }, o);   // fall 0..1 brings the flakes in: they appear where they land, or with drop (a height, 1 = 2.1 units) they come down from above; draw the droplets that carry them over the top. mist: the clear films settle in place
       if (!shared()) { this.dead = true; canvas.classList.add("no-webgl"); return; }
       this.gl = S.gl; this.ctx = canvas.getContext("2d"); this.setFlakes(o.flakes || makeFlakes(7, 260)); S.all.push(this);
     }
@@ -121,6 +121,8 @@
     focal() { return this.scale * D * Math.min(1, this.asp); }
     // Where a flake lands on the canvas, in CSS pixels, for a tablet lying square to the camera.
     project(f) { const w = D - f.z, F = this.focal(), c = this.canvas; return [(F * f.x / this.asp / w + this.off[0] + 1) / 2 * c.clientWidth, (1 - F * f.y / w - this.off[1]) / 2 * c.clientHeight]; }
+    // Where a point of the tablet (in tablet units, z up out of the coated face) lands on the canvas, in canvas pixels, at the current turn.
+    screen(x, y, z) { const cx = Math.cos(this.rx), sx = Math.sin(this.rx), cy = Math.cos(this.ry), sy = Math.sin(this.ry), px = cy * x + sy * z, py = sx * sy * x + cx * y - sx * cy * z, w = D - (-cx * sy * x + sx * y + cx * cy * z), F = this.focal(); return [(F * px / this.asp / w + this.off[0] + 1) / 2 * this.canvas.width, (1 - F * py / w - this.off[1]) / 2 * this.canvas.height]; }
     draw() {
       if (this.dead || S.lost) return; this.resize(); const W = this.canvas.width, Hh = this.canvas.height; if (!W || !Hh) return;
       if (S.c.width < W || S.c.height < Hh) { S.c.width = Math.max(S.c.width, W); S.c.height = Math.max(S.c.height, Hh); }
@@ -132,13 +134,13 @@
       const shape = (m, lift, film, grow) => { const u = use(S.pBody); gl.uniform1f(u.uLift, lift); gl.uniform1f(u.uGrow, grow); gl.uniform1f(u.uFilm, film); gl.uniform1f(u.uSpec, Math.min(0.6, 0.12 + lift)); gl.uniform1f(u.uAmb, this.amb); gl.uniform3fv(u.uBody, this.body); gl.bindBuffer(gl.ARRAY_BUFFER, m.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); attrs(S.pBody, [["aP", 3], ["aN", 3]], 6); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); };
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); shape(S.solid, 0, 0, 1);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      if (this.showFilm && this.coat1 > 0) shape(S.film, 0.004 + (1 - this.coat1) * 1.1 + this.apart * 0.42, Math.min(1, this.coat1 * 2), 1.004);
+      if (this.showFilm && this.coat1 > 0) shape(S.film, 0.004 + (1 - this.coat1) * (this.mist ? 0 : 1.1) + this.apart * 0.42, Math.min(1, this.coat1 * 2), 1.004);
       if (this.fall > 0) {
-        let u = use(S.pFlake); gl.uniform1f(u.uFall, this.fall); gl.uniform1f(u.uPrint, this.print); gl.uniform1f(u.uDim, this.dim); gl.uniform1f(u.uUp, this.apart * 0.86);
+        let u = use(S.pFlake); gl.uniform1f(u.uDrop, +this.drop || 0); gl.uniform1f(u.uFall, this.fall); gl.uniform1f(u.uPrint, this.print); gl.uniform1f(u.uDim, this.dim); gl.uniform1f(u.uUp, this.apart * 0.86);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bFlake); attrs(S.pFlake, [["aC", 3], ["aN", 3], ["aCol", 3], ["aS", 2], ["aD", 1]], 12); gl.drawArrays(gl.TRIANGLES, 0, this.nFlake);
-        if (!this.print) { gl.disable(gl.DEPTH_TEST); u = use(S.pGlow); gl.uniform1f(u.uFall, this.fall); gl.uniform1f(u.uUp, this.apart * 0.86); gl.uniform1f(u.uPx, F / D * this.canvas.height / 2); gl.bindBuffer(gl.ARRAY_BUFFER, this.bGlow); attrs(S.pGlow, [["aC", 3], ["aN", 3], ["aCol", 3], ["aSize", 1], ["aD", 1]], 11); gl.drawArrays(gl.POINTS, 0, this.nGlow); gl.enable(gl.DEPTH_TEST); }
+        if (!this.print) { gl.disable(gl.DEPTH_TEST); u = use(S.pGlow); gl.uniform1f(u.uDrop, +this.drop || 0); gl.uniform1f(u.uFall, this.fall); gl.uniform1f(u.uUp, this.apart * 0.86); gl.uniform1f(u.uPx, F / D * this.canvas.height / 2); gl.bindBuffer(gl.ARRAY_BUFFER, this.bGlow); attrs(S.pGlow, [["aC", 3], ["aN", 3], ["aCol", 3], ["aSize", 1], ["aD", 1]], 11); gl.drawArrays(gl.POINTS, 0, this.nGlow); gl.enable(gl.DEPTH_TEST); }
       }
-      if (this.showFilm && this.coat2 > 0) shape(S.film, 0.012 + (1 - this.coat2) * 1.1 + this.apart * 1.3, Math.min(1, this.coat2 * 2), 1.01);
+      if (this.showFilm && this.coat2 > 0) shape(S.film, 0.012 + (1 - this.coat2) * (this.mist ? 0 : 1.1) + this.apart * 1.3, Math.min(1, this.coat2 * 2), 1.01);
       gl.depthMask(true);
       this.ctx.clearRect(0, 0, W, Hh); this.ctx.drawImage(S.c, 0, S.c.height - Hh, W, Hh, 0, 0, W, Hh);
     }

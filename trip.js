@@ -62,14 +62,13 @@
   if ($("#c-trip")) {
     const sec = $("#trip"), c = $("#c-trip"), says = $$("#trip article"), dots = $$("#trip-dots button"), off = document.createElement("canvas"), t = new Tablet(off, { ...LOOK, px: 300, flakes: sample.flakes(300, 1.35), rx: -0.78, ry: 0.1, scale: 0.9, light: [-0.8, 1.6, 3], fall: 0 });
     const stamp = o => { const q = document.createElement("canvas"), s = new Tablet(q, { ...LOOK, px: 120, rx: -0.78, ry: 0.1, scale: 0.9, light: [-0.8, 1.6, 3], flakes: [], ...o }); s.draw(); return q; };
-    const bare = stamp({ fall: 0 }), kin = [1, 2, 3].map(i => stamp({ flakes: window.SafeDose.makeFlakes(900 + i, 170, 1.9) })), X = 1000, r0 = rng(12), pile = Array.from({ length: 30 }, () => [r0(), r0(), r0()]);
+    const bare = stamp({ fall: 0 }), kin = [1, 2, 3].map(i => stamp({ flakes: window.SafeDose.makeFlakes(900 + i, 170, 1.9) })), X = 1000;
     const seg = (v, a, b) => clamp((v - a) / (b - a)), mix = (a, b, k) => a + (b - a) * k, path = (P, k) => { for (let i = 1; i < P.length; i++) if (k <= P[i][0]) { const [a, x, y, r] = P[i - 1], [b, x2, y2, r2] = P[i], e = ease(seg(k, a, b)); return [mix(x, x2, e), mix(y, y2, e) - (P[i][4] || 0) * Math.sin(Math.PI * e), mix(r, r2, e)]; } return P[P.length - 1].slice(1, 4); };
     // Floor is y = 0 and up is negative. Time v runs 0 to 5, one unit for each stop.
-    const DC = [0, -190], IN = 0.12, OUT = 0.78;
+    // The spray line: the flake spray at SPRAY, warm air at WARM, the glaze spray at GLAZE. The pill stops under each in turn.
+    const SPRAY = -170, WARM = -20, GLAZE = 130;
     function hero(v) {
-      if (v < IN) { const e = v / IN; return [mix(-360, DC[0] - 60, e), mix(-330, DC[1] + 60, e * e), 34]; }
-      if (v < OUT) { const f = (v - IN) / (OUT - IN) * 3 % 1, a = (105 - 125 * Math.min(1, f / 0.62)) * rad, up = [DC[0] + 104 * Math.cos(a), DC[1] + 104 * Math.sin(a)]; if (f < 0.62) return [...up, 34]; const e = (f - 0.62) / 0.38; return [mix(up[0], DC[0] - 27, e), mix(up[1], DC[1] + 100, e * e), 34]; }
-      return path([[OUT, DC[0] - 27, DC[1] + 100, 34], [0.88, 190, -86, 34, 60], [1.1, X, -104, 62], [1.76, X, -104, 62], [1.98, 2 * X - 150, -78, 30], [2.12, 2 * X - 20, -118, 26, 90], [2.4, 2 * X - 20, -118, 26], [2.95, 3 * X - 480, -118, 26], [3.1, 3 * X - 480, -118, 26], [3.24, 3 * X - 30, -232, 42, 130], [3.6, 3 * X - 30, -232, 42], [3.74, 3 * X + 190, -196, 22, 90], [4.12, 4 * X - 190, -176, 22, 110], [4.3, 4 * X - 40, -212, 42, 90], [5, 4 * X - 40, -212, 42]], v);
+      return path([[0, -420, -200, 34], [0.1, -300, -86, 34], [0.16, SPRAY, -86, 34], [0.42, SPRAY, -86, 34], [0.48, WARM, -86, 34], [0.58, WARM, -86, 34], [0.64, GLAZE, -86, 34], [0.76, GLAZE, -86, 34], [0.88, 190, -86, 34], [1.1, X, -104, 62], [1.76, X, -104, 62], [1.98, 2 * X - 150, -78, 30], [2.12, 2 * X - 20, -118, 26, 90], [2.4, 2 * X - 20, -118, 26], [2.95, 3 * X - 480, -118, 26], [3.1, 3 * X - 480, -118, 26], [3.24, 3 * X - 30, -232, 42, 130], [3.6, 3 * X - 30, -232, 42], [3.74, 3 * X + 190, -196, 22, 90], [4.12, 4 * X - 190, -176, 22, 110], [4.3, 4 * X - 40, -212, 42, 90], [5, 4 * X - 40, -212, 42]], v);
     }
     let v = 0;
     function draw(ms = 0) {
@@ -85,16 +84,21 @@
         if (on) beam(x + 128, y - 165, x, y - 52, 38); blob([[x - 62, y], [x + 62, y], [x + 62, y - 8], [x - 62, y - 34]], "#aab1bb"); ln([[x - 96, y], [x - 96, y - 186]], INK, 6); box(x - 112, y - 200, 128, 15, 6, INK); box(x - 10, y - 186, 20, 16, 3, "#79829a"); torch(x + 128, y - 165, -0.78); if (ok) { box(x - 126, y - 270, 118, 54, 12, BLUE, null); blob([[x - 78, y - 218], [x - 56, y - 218], [x - 67, y - 204]], BLUE, null); g.fillStyle = "#fff"; g.font = '800 25px Unbounded'; g.textAlign = "center"; g.fillText("Match", x - 67, y - 234); } };
 
       ln([[-3000, 0], [7000, 0]], INK, 5);
-      /* 1. drum */
+      /* 1. the spray line: a clear coat carrying the flakes, warm air, then a clear glaze, all on the face that is up */
       if (eye < 900) {
-        const a1 = seg(v, 0.14, 0.32), fl = seg(v, 0.34, 0.56), a2 = seg(v, 0.58, 0.76), [dx, dy] = DC;
-        ln([[-520, -300], [-330, -300], [-150, -262]], INK, 6); for (let i = 0; i < 4; i++) img(bare, -505 + i * 52 + (v < IN ? v / IN * 40 : 40), -322, 22);
-        ln([[-110, 0], [-60, -60]], INK, 10); ln([[110, 0], [60, -60]], INK, 10); disc(dx, dy, 164, "#c9cfd6"); disc(dx, dy, 148, "#f6f7f9"); g.save(); g.translate(dx, dy); g.rotate(-T * 0.5 - v * 4); for (let i = 0; i < 26; i++) { g.rotate(6.2832 / 26); g.fillStyle = INK; g.beginPath(); g.arc(156, 0, 3, 0, 7); g.fill(); } g.restore();
-        pile.forEach(([a, b, k], i) => { const s = (k + T * 0.22 + v * 2) % 1, ang = (118 - 128 * a) * rad, R = 126 - 52 * b * (1 - Math.abs(a - 0.5)), x = dx + R * Math.cos(ang) + Math.sin(s * 6.28) * 5, y = dy + R * Math.sin(ang) + Math.cos(s * 6.28) * 4; img(bare, x, y, 21); img(kin[i % 3], x, y, 21, fl); });
-        box(dx - 9, dy - 150, 18, 46, 3, "#79829a"); const wet = a1 > 0 && a1 < 1 || a2 > 0 && a2 < 1, now = a2 > 0 ? "Second clear coat" : fl > 0 ? "Mica flakes" : a1 > 0 ? "First clear coat" : "";
-        if (wet) { const q = g.createLinearGradient(0, dy - 104, 0, dy + 70); q.addColorStop(0, "#1b2be080"); q.addColorStop(1, "#1b2be00a"); g.fillStyle = q; blob([[dx - 6, dy - 104], [dx + 6, dy - 104], [dx + 74, dy + 70], [dx - 74, dy + 70]], q, null); }
-        if (fl > 0 && fl < 1) for (let i = 0; i < 60; i++) { const k = (r1(i) + T * 0.7 + v * 14) % 1, x = dx + (r1(i + 99) - 0.5) * 150 * (0.3 + k), y = dy - 100 + k * 190; g.fillStyle = HUE[i % 4]; g.save(); g.translate(x, y); g.rotate(i + k * 9); g.fillRect(-4, -3, 8, 6); g.restore(); }
-        if (now && !small) tag(now, dx + 190, dy - 110, INK, 22, "left");
+        const a1 = seg(v, 0.16, 0.2) * (1 - seg(v, 0.4, 0.43)), aw = seg(v, 0.46, 0.49) * (1 - seg(v, 0.57, 0.6)), a2 = seg(v, 0.62, 0.65) * (1 - seg(v, 0.74, 0.77));
+        ln([[-640, -178], [-440, -178], [-330, -62]], INK, 6); for (let i = 0; i < 4; i++) img(bare, -640 + i * 52 + 40 * Math.min(1, v / 0.1), -200, 22);
+        ln([[-330, 0], [-330, -300], [230, -300], [230, 0]], INK, 6); box(-420, -62, 580, 14, 7, INK, null); for (let x = -360; x < 150; x += 90) { disc(x, -34, 14, "#fff"); ln([[x, -34], [x + 14 * Math.cos(v * 20 + T), -34 + 14 * Math.sin(v * 20 + T)]], INK, 3); }
+        [[SPRAY, a1, true], [GLAZE, a2, false]].forEach(([x, on, flakes]) => {
+          box(x - 11, -300, 22, 44, 3, "#79829a"); box(x - 5, -256, 10, 10, 2, BLUE, null); if (on <= 0) return;
+          g.globalAlpha = on; const q = g.createLinearGradient(0, -246, 0, -96); q.addColorStop(0, "#1b2be066"); q.addColorStop(1, "#1b2be00a"); blob([[x - 5, -246], [x + 5, -246], [x + 56, -96], [x - 56, -96]], q, null);
+          for (let i = 0; i < (flakes ? 34 : 60); i++) { const k = (r1(i) + T * 0.7 + v * 14) % 1, px = x + (r1(i + 99) - 0.5) * 100 * (0.12 + k), py = -244 + k * 140; if (!flakes) { disc(px, py, 2.2, "#6f86ff", null); continue; } disc(px, py, i % 2 ? 4 : 8, "#8fa3ff", null); if (i % 2 === 0) { g.fillStyle = HUE[(i / 2) % 4]; g.save(); g.translate(px, py); g.rotate(i + k * 6); g.fillRect(-4.5, -2.5, 9, 5); g.restore(); } }
+          g.globalAlpha = 1;
+        });
+        ln([[WARM - 34, -300], [WARM - 34, -262]], INK, 4); ln([[WARM + 34, -300], [WARM + 34, -262]], INK, 4); box(WARM - 52, -262, 104, 22, 6, "#f2a33a");
+        for (let i = 0; i < 5; i++) { const x = WARM - 40 + i * 20, k = (r1(i + 7) + T * 0.5 + v * 9) % 1; g.globalAlpha = (0.25 + 0.75 * aw) * Math.sin(k * Math.PI); ln(Array.from({ length: 9 }, (_, n) => [x + Math.sin(n * 0.9 + i) * 5, -232 + k * 70 + n * 7]), "#f2a33a", 4); } g.globalAlpha = 1;
+        const now = a1 > 0 ? ["Clear coat with flakes", SPRAY] : aw > 0 ? ["Warm air", WARM] : a2 > 0 ? ["Clear glaze", GLAZE] : 0;
+        if (now && !small) tag(now[0], now[1], -322, INK, 22);
       }
       /* belt from the drum to the truck */
       if (eye > -200 && eye < 2300) { box(150, -62, 1760, 14, 7, INK, null); for (let x = 180; x < 1900; x += 90) { disc(x, -34, 14, "#fff"); ln([[x, -34], [x + 14 * Math.cos(v * 20 + T), -34 + 14 * Math.sin(v * 20 + T)]], INK, 3); } for (let x = 260; x < 1850; x += 150) if (Math.abs(x - X) > 100 && Math.abs(x - p[0]) > 70) img(kin[(x / 150 | 0) % 3], x, -80, 24); }
@@ -126,7 +130,7 @@
       }
       if (v >= 3.74) { bottle(vx[0], vx[1], 0.8, 5, 1); if (v < 4.12) cap(vx[0], vx[1], 0.8, "#fff"); }
       /* the pill we follow, ringed so it is easy to see */
-      const lit = snap ? k5 : v > 3.24 && v < 3.62 ? Math.floor((v - 3.24) / 0.076) % 5 : v > 4.3 && v < 4.95 ? Math.floor((v - 4.3) / 0.13) % 5 : -1, G = lit < 0 ? [-0.8, 1.6, 3] : [[0.4, 1.6, 3], [2, 1.5, 2.8], [-1.6, 1.5, 2.8], [0.3, 3, 2.4], [0.3, 0.5, 3.3]][lit], key = [seg(v, 0.34, 0.56).toFixed(2), lit].join(); if (key !== was) { was = key; t.fall = seg(v, 0.34, 0.56); t.light = G; t.draw(); }
+      const lit = snap ? k5 : v > 3.24 && v < 3.62 ? Math.floor((v - 3.24) / 0.076) % 5 : v > 4.3 && v < 4.95 ? Math.floor((v - 4.3) / 0.13) % 5 : -1, G = lit < 0 ? [-0.8, 1.6, 3] : [[0.4, 1.6, 3], [2, 1.5, 2.8], [-1.6, 1.5, 2.8], [0.3, 3, 2.4], [0.3, 0.5, 3.3]][lit], key = [seg(v, 0.18, 0.42).toFixed(2), lit].join(); if (key !== was) { was = key; t.fall = seg(v, 0.18, 0.42); t.light = G; t.draw(); }
       const hid = v > 2.12 && v < 3.1 || v > 3.72 && v < 4.12; if (!hid) { img(t.dead ? kin[0] : off, p[0], p[1], p[2]); g.strokeStyle = BLUE; g.lineWidth = 4; g.beginPath(); g.ellipse(p[0], p[1], p[2] + 10, p[2] + 10, 0, 0, 7); g.stroke(); }
       g.restore();
     }

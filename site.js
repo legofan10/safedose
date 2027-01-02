@@ -60,14 +60,29 @@
 
   /* ---------- how it works: scroll drives the coating ---------- */
   if ($("#c-how")) {
-    const sec = $("#c-how").closest("section"), arts = $$(".steps article"), dots = $$(".dots i"), t = new Tablet($("#c-how"), { flakes: sample.flakes(420, 0.95), ...LOOK, showFilm: true, coat1: 0, coat2: 0, fall: 0 }); let prev = "", p = 0; sample.listen.push(() => { t.setFlakes(sample.flakes(420, 0.95)); prev = ""; t.draw(); });
+    const sec = $("#c-how").closest("section"), arts = $$(".steps article"), dots = $$(".dots i"), t = new Tablet($("#c-how"), { flakes: sample.flakes(420, 0.95), ...LOOK, showFilm: true, mist: true, drop: 0.62, coat1: 0, coat2: 0, fall: 0 }); let prev = "", p = 0; sample.listen.push(() => { t.setFlakes(sample.flakes(420, 0.95)); prev = ""; t.draw(); });
     const step = () => {
       const r = sec.getBoundingClientRect(), goal = clamp(-r.top / (r.height - innerHeight)); p += (goal - p) * (still ? 1 : 0.14); if (Math.abs(goal - p) < 0.0004) p = goal;
       const wide = innerWidth > 860, key = [p.toFixed(4), innerWidth, innerHeight].join(); if (key === prev) return; prev = key;
       const now = Math.min(3, Math.floor(goal * 4)); arts.forEach((a, i) => a.classList.toggle("on", i === now)); dots.forEach((d, i) => d.classList.toggle("on", i === now));
-      t.coat1 = ease(clamp((p - 0.23) / 0.17)); t.fall = clamp((p - 0.47) / 0.24); t.coat2 = ease(clamp((p - 0.74) / 0.12));
+      t.coat1 = ease(clamp((p - 0.16) / 0.09)); t.fall = clamp((p - 0.2) / 0.31); t.coat2 = ease(clamp((p - 0.79) / 0.08));
       const face = ease(clamp((p - 0.85) / 0.13)); t.rx = -1.12 + 1.0 * face; t.ry = 0.35 - 0.3 * face + p * 0.15;
-      t.light = [-2 + p * 3.6, 2.2 - face * 1.2, 3]; t.scale = wide ? 0.72 : 0.74; t.off = wide ? [0.4, -0.06] : [0, 0.3]; t.draw();
+      t.light = [-2 + p * 3.6, 2.2 - face * 1.2, 3]; t.scale = wide ? 0.72 : 0.74; t.off = wide ? [0.4, -0.06] : [0, 0.3]; t.draw(); spray();
+    };
+    // Drawn over the tablet: the spray (droplets of clear coat, then droplets carrying flakes), warm air that dries them, and the fine mist of the glaze.
+    const HIGH = 0.62, TINT = window.SafeDose.COLORS.map(q => `rgb(${q.map(v => Math.round(v * 255)).join()})`);
+    const spray = () => {
+      if (t.dead || p < 0.1 || p > 0.92) return; const g = t.ctx, k = t.canvas.width / Math.max(1, t.canvas.clientWidth), c0 = t.screen(0, 0, 0), c1 = t.screen(1, 0, 0), sc = clamp(Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / k / 300, 0.4, 1.2), dot = (x, y, r, f) => { g.beginPath(); g.arc(x, y, r * k * sc, 0, 7); g.fillStyle = f; g.fill(); }, bell = (a, b) => clamp(Math.min(p - a, b - p) / 0.03), up = q => (1 - q) * (1 - q) * 2.1 * HIGH;
+      const on = Math.max(bell(0.11, 0.5), bell(0.76, 0.89)), [nx, ny] = t.screen(0, 0, 2.1 * HIGH + 0.12), [mx, my] = t.screen(0, 0, 2.1 * HIGH + 0.55), turn = Math.atan2(nx - mx, my - ny);
+      if (on > 0) { const [ax, ay] = t.screen(-0.85, 0, 0.3), [bx, by] = t.screen(0.85, 0, 0.3); g.globalAlpha = on; g.beginPath(); g.moveTo(nx, ny); g.lineTo(ax, ay); g.lineTo(bx, by); g.closePath(); g.fillStyle = "rgba(143,163,255,.13)"; g.fill(); g.save(); g.translate(nx, ny); g.rotate(turn); g.scale(k * sc, k * sc); g.fillStyle = "#c5cccf"; g.fillRect(-15, -62, 30, 48); g.fillStyle = "#8fa3ff"; g.fillRect(-7, -14, 14, 14); g.restore(); g.globalAlpha = 1; }
+      t.flakes.forEach((f, i) => {
+        if (i % 3 === 0) { const d = (f.delay * 7.31) % 1, q = clamp((p - 0.11) / 0.12 * 1.6 - d * 0.6); if (q > 0 && q < 1) { const [x, y] = t.screen(f.x, f.y, f.z + up(q)); dot(x, y, 2.4, "rgba(200,212,255,.85)"); } }   // the clear coat alone comes first
+        const q = clamp(t.fall * 1.6 - f.delay * 0.6); if (q <= 0) return;
+        if (q < 1) { const [x, y] = t.screen(f.x, f.y, f.z + up(q)), r = 3.4 + 110 * f.s; dot(x, y, r, "rgba(190,204,255,.55)"); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = k; g.stroke(); dot(x, y, r * 0.45, TINT[f.c]); return; }   // a droplet with its flake inside
+        const wet = 1 - clamp((p - (0.2 + 0.31 * (1 + 0.6 * f.delay) / 1.6)) / 0.16); if (wet > 0) { const [x, y] = t.screen(f.x, f.y, f.z); dot(x, y, (2 + 100 * f.s) * (0.45 + 0.55 * wet), `rgba(190,204,255,${0.5 * wet})`); }   // it dries where it landed
+        if (i % 2 === 0) { const d = (f.delay * 3.77) % 1, m = clamp((p - 0.76) / 0.1 * 1.6 - d * 0.6); if (m > 0 && m < 1) { const [x, y] = t.screen(f.x * 1.05, f.y * 1.05, f.z + up(m)); dot(x, y, 1.2, "rgba(223,229,255,.8)"); } }   // the glaze: a fine mist with no flakes in it
+      });
+      const warm = bell(0.5, 0.76); if (warm > 0) { g.lineWidth = 2.5 * k; g.lineCap = "round"; for (let j = 0; j < 5; j++) { const y0 = -0.7 + j * 0.35, ph = (p * 14 + j * 0.23) % 1, x0 = -1.5 + ph * 2.1; g.strokeStyle = `rgba(255,190,90,${0.75 * warm * Math.sin(ph * Math.PI)})`; g.beginPath(); for (let u = 0; u <= 1.001; u += 0.1) { const [x, y] = t.screen(x0 + u * 0.9, y0 + Math.sin(u * 6.3 + j) * 0.05, 0.42); u ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } }
     };
     let run = 0; const tick = () => { step(); const r = sec.getBoundingClientRect(); run = Math.abs(clamp(-r.top / (r.height - innerHeight)) - p) > 1e-6 ? requestAnimationFrame(tick) : 0; };
     const wake = () => { if (!run) run = requestAnimationFrame(tick); };

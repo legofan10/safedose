@@ -7,57 +7,89 @@
     onScroll(() => { const mid = innerWidth > 860 ? innerHeight / 2 : pics.getBoundingClientRect().bottom + innerHeight * 0.22; let i = 0; a.forEach((x, k) => { if (x.getBoundingClientRect().top <= mid) i = k; }); im.forEach((x, k) => { x.classList.toggle("on", k === i); if (k === i + 1) x.loading = "eager"; }); bar.style.width = (i + 1) / a.length * 100 + "%"; });
   }
 
-  /* ---------- the coating drum: a small physics model ---------- */
+  /* ---------- spraying the coat: a small model of one tablet face, seen from the side ---------- */
   {
-    const c = $("#c-drum"), N = 50, RAD = 0.085, r0 = rng(4), ctl = ["speed", "spray", "heat"].map(k => $("#d-" + k)); let P = [], drops = [], ang = 0, done = false, lost = 0, sprayed = 0, soaked = 0, wettest = 0, last = "";
-    const words = [["Very slow", "Slow", "Medium", "Fast", "Very fast"], ["Trickle", "Light", "Medium", "Heavy", "Soaking"], ["Cool", "Warm", "Medium", "Hot", "Very hot"]], word = (i, v) => words[i][Math.min(4, Math.floor(v / 20.01))];
-    function reset() { P = Array.from({ length: N }, (_, i) => { const x = ((i % 10) - 4.5) * 0.165, y = -0.75 + Math.floor(i / 10) * 0.165; return { x: x + r0() * 0.01, y, px: x, py: y, coat: 0, wet: 0, a: r0() * 6 }; }); drops = []; done = false; lost = sprayed = soaked = wettest = 0; for (let i = 0; i < 90; i++) step(1 / 60, true); }
-    function step(dt, settle) {
-      const [sp, sy, he] = ctl.map(e => e.value / 100), w = settle ? 0 : 0.05 + sp * 2.1, h = dt / 2; ang -= w * dt;
-      for (let s = 0; s < 2; s++) {
-        P.forEach(p => { const vx = (p.x - p.px) * 0.996, vy = (p.y - p.py) * 0.996; p.px = p.x; p.py = p.y; p.x += vx; p.y += vy - 6 * h * h; });
-        for (let k = 0; k < 4; k++) {
-          for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const a = P[i], b = P[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy; if (d2 > 4 * RAD * RAD || d2 < 1e-9) continue; const d = Math.sqrt(d2), m = (2 * RAD - d) / d / 2; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m; const tx = -dy / d, ty = dx / d, rel = ((b.x - b.px) - (a.x - a.px)) * tx + ((b.y - b.py) - (a.y - a.py)) * ty, q = rel * 0.06; a.x += tx * q; a.y += ty * q; b.x -= tx * q; b.y -= ty * q; }
-          P.forEach(p => { const d = Math.hypot(p.x, p.y), lim = 1 - RAD; if (d <= lim) return; const nx = p.x / d, ny = p.y / d; p.x = nx * lim; p.y = ny * lim; const tx = ny, ty = -nx, slip = -w * h * -1 * lim - ((p.x - p.px) * tx + (p.y - p.py) * ty); p.x += tx * slip * 0.32; p.y += ty * slip * 0.32; });
+    // Heights are in units of the target coat (1 = the coat is as thick as planned). Everything is drawn much taller than life.
+    const c = $("#c-spray"), M = 64, HALF = 0.8, Y0 = -0.45, DOME = 0.035, HS = 0.25, TILT = 0.34, KR = 6, HUES = ["#ffd08a", "#a9dcff", "#ffb7d6", "#c9f5bd"], ctl = ["pass", "air"].map(k => $("#s-" + k));
+    let dry = [], wet = [], drops = [], bits = [], xn = 0, dir = 1, rest = 0, done = false, lost = 0, sprayed = 0, pooled = 0, tick = 0, last = "";
+    const words = [["Very light", "Light", "Medium", "Heavy", "Soaking"], ["Off", "Gentle", "Medium", "Strong", "Very strong"]], word = (i, v) => words[i][Math.min(4, Math.floor(v / 20.01))];
+    const cell = x => Math.max(0, Math.min(M - 1, Math.floor((x + HALF) / (2 * HALF) * M))), mid = i => -HALF + (i + 0.5) * 2 * HALF / M, base = x => Y0 + DOME * (1 - x * x / HALF / HALF), mean = a => a.reduce((t, v) => t + v, 0) / M;
+    function reset() { dry = Array(M).fill(0); wet = Array(M).fill(0); drops = []; bits = []; xn = -1.02; dir = 1; rest = 0; done = false; lost = sprayed = pooled = 0; }
+    function land(d, i) {
+      const v = d.vol * M; wet[i] += v * 0.5; wet[Math.max(0, i - 1)] += v * 0.25; wet[Math.min(M - 1, i + 1)] += v * 0.25;
+      if (d.flake) { const a = (0.35 + 0.65 * Math.random()) * (Math.random() < 0.5 ? -1 : 1); bits.push({ x: Math.max(-HALF + 0.08, Math.min(HALF - 0.08, d.x)), i, h: dry[i] + wet[i] * 0.4, a0: a, a, set: false, hue: d.hue }); }
+    }
+    function step(dt) {
+      const [pw, air] = ctl.map(e => e.value / 100), on = mean(dry) + mean(wet); tick += dt;
+      if (!done && on >= 1) done = true;
+      // The nozzle crosses the face, waits a moment at the end, and comes back. Each crossing is one pass.
+      if (done) xn += (dir * 1.02 - xn) * Math.min(1, dt * 4);
+      else if (rest > 0) rest -= dt;
+      else {
+        xn += dir * dt * 1.9; if (Math.abs(xn) > 1.02) { xn = dir * 1.02; dir = -dir; rest = 0.5; }
+        if (Math.abs(xn) < HALF + 0.03) {
+          const per = 0.05 + 0.32 * pw * pw, n = 12 + 90 * pw, vol = per / n, gone = Math.pow(clamp((air - 0.55) / 0.45), 1.5) * (1 - 0.9 * pw) * 0.7;
+          for (let k = n * 1.9 / (2 * HALF) * dt; k > 0; k--) if (k >= 1 || Math.random() < k) drops.push({ x: xn + (Math.random() - 0.5) * 0.14, y: 0.36, vx: (Math.random() - 0.5) * 0.25, vy: -1.5 - Math.random() * 0.4, vol, flake: on > 0.15 && Math.random() < 18 * vol / 0.85, dies: Math.random() < gone ? -0.12 + Math.random() * 0.36 : -9, fade: 1, hue: HUES[Math.floor(Math.random() * 4)] });
         }
       }
-      P.forEach(p => { p.a += (p.x - p.px) * 9; });
-      if (settle || done) return;
-      const make = sy * 7 * dt * 60 / 4; for (let i = 0; i < make || (i < 1 && Math.random() < make); i++) drops.push({ x: 0.1 + (Math.random() - 0.5) * 0.06, y: 0.62, vx: (Math.random() - 0.5) * 1.9 - 0.45, vy: -1.7 - Math.random() * 0.4, life: 1 });
-      drops = drops.filter(d => { d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt * he * he * Math.max(0, 1.05 - sy) * 3 * (0.4 + 1.2 * Math.random()); if (d.life <= 0) { lost++; sprayed++; return false; } if (Math.hypot(d.x, d.y) > 1) { sprayed++; return false; } for (const p of P) if (Math.hypot(p.x - d.x, p.y - d.y) < RAD) { p.wet += 0.0085; sprayed++; return false; } return true; });
-      const dry = (0.012 + he * 0.11) * dt; P.forEach(p => { const q = Math.min(p.wet, dry * (1 + p.wet * 6)); p.wet -= q; p.coat += q; if (sp > 0.78) p.coat = Math.max(0, p.coat - (sp - 0.78) * 0.011 * dt * 60 * 0.1); });
-      soaked = soaked * 0.98 + 0.02 * P.filter(p => p.wet > 0.05).length / N; wettest = Math.max(wettest, soaked);
-      if (stats().avg >= 1) done = true;
+      drops = drops.filter(d => {
+        d.x += d.vx * dt; d.y += d.vy * dt;
+        if (d.y < d.dies) { d.fade -= dt * 6; d.vy *= 0.9; d.vx += air * dt * 5; if (d.fade > 0) return true; lost++; sprayed++; return false; }   // it dried in the air and blows away
+        if (Math.abs(d.x) > HALF) { if (d.y > -1.6) return true; sprayed++; return false; }
+        const i = cell(d.x); if (d.y > base(d.x) + (dry[i] + wet[i]) * HS) return true;
+        sprayed++; land(d, i); return false;
+      });
+      // Warm air dries the wet coat where it lies. Deep wet coat runs level first.
+      const rd = (0.03 + 0.5 * air) * dt; for (let i = 0; i < M; i++) { const q = Math.min(wet[i], rd); wet[i] -= q; dry[i] += q; }
+      for (let i = 0; i < M - 1; i++) { const a = dry[i] + wet[i], b = dry[i + 1] + wet[i + 1], from = a > b ? i : i + 1, f = Math.min(wet[from], Math.abs(a - b) * 0.5) * Math.min(1, wet[from] / 0.3) * Math.min(1, dt * 12); wet[from] -= f; wet[from === i ? i + 1 : i] += f; }
+      // A flake in wet coat slowly settles flat. Once the coat around it is dry it is held, unless it gets flooded again.
+      bits.forEach(b => { const w = wet[b.i]; if (b.set && w > 0.45) b.set = false; if (b.set) return; b.a *= Math.exp(-KR * w * dt); b.h = Math.max(b.h, dry[b.i]); if (w < 0.02) b.set = true; });
+      pooled = pooled * 0.97 + 0.03 * wet.filter(v => v > 0.12).length / M;
     }
-    const TARGET = 0.34, NEAR = 0.45;
-    function stats() { const a = P.reduce((s, p) => s + p.coat, 0) / N; return { avg: a / TARGET, even: a > 0.002 ? P.filter(p => Math.abs(p.coat - a) < NEAR * a).length / N : 0, lost: sprayed ? lost / sprayed : 0, soaked }; }
+    function stats() { const all = bits.length, was = bits.reduce((t, b) => t + Math.abs(b.a0), 0); return { coat: mean(dry) + mean(wet), wetNow: mean(wet), kept: all ? bits.reduce((t, b) => t + Math.abs(b.a), 0) / was : 0, all, lost: sprayed > 20 ? lost / sprayed : 0, pooled }; }
     function draw() {
-      const d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth; if (c.width !== Math.round(w * d)) c.width = c.height = Math.round(w * d); const g = c.getContext("2d"), R = w * 0.44; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, w); g.translate(w / 2, w / 2);
-      g.beginPath(); g.arc(0, 0, R, 0, 7); g.fillStyle = "#14161c"; g.fill(); g.lineWidth = w * 0.022; g.strokeStyle = "#7d888d"; g.stroke(); g.fillStyle = "#14161c"; for (let i = 0; i < 48; i++) { const a = -ang + i * Math.PI / 24; g.beginPath(); g.arc(Math.cos(a) * R, Math.sin(a) * R, w * 0.0055, 0, 7); g.fill(); }
-      g.fillStyle = "#c5cccf"; g.fillRect(0.1 * R - 7, -0.94 * R, 14, 0.26 * R); g.fillStyle = "#8fa3ff"; g.fillRect(0.1 * R - 4, -0.68 * R, 8, 0.05 * R);
-      g.fillStyle = "#dfe5ff"; drops.forEach(q => { g.globalAlpha = clamp(q.life); g.fillRect(q.x * R - 1.2, -q.y * R - 1.2, 2.4, 2.4); }); g.globalAlpha = 1;
-      P.forEach(p => { const k = clamp(p.coat / TARGET), m = (a, b) => Math.round(a + (b - a) * k); g.beginPath(); g.arc(p.x * R, -p.y * R, RAD * R * 0.97, 0, 7); g.fillStyle = `rgb(${m(196, 60)},${m(203, 178)},${m(206, 166)})`; g.fill(); if (p.wet > 0.012) { g.strokeStyle = p.wet > 0.05 ? "#ff8d80" : "#ffffffb0"; g.lineWidth = 2; g.stroke(); } g.beginPath(); g.moveTo(p.x * R - Math.cos(p.a) * RAD * R * 0.45, -p.y * R - Math.sin(p.a) * RAD * R * 0.45); g.lineTo(p.x * R + Math.cos(p.a) * RAD * R * 0.45, -p.y * R + Math.sin(p.a) * RAD * R * 0.45); g.strokeStyle = "#00000038"; g.lineWidth = 2; g.stroke(); });
+      const d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth; if (!w) return; if (c.width !== Math.round(w * d)) c.width = c.height = Math.round(w * d);
+      const g = c.getContext("2d"), R = w * 0.43, k = w / 480, X = x => w / 2 + x * R, Y = y => w * 0.328 - y * R, air = ctl[1].value / 100; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = "#14161c"; g.fillRect(0, 0, w, w); g.lineCap = "round"; g.lineJoin = "round";
+      // warm air: an outlet at the left and streaks that drift across the face
+      g.fillStyle = "#3a3f4b"; g.fillRect(X(-1.1), Y(0.2), 0.06 * R, 0.62 * R); g.fillStyle = `rgba(242,163,58,${0.25 + 0.75 * air})`; g.fillRect(X(-1.04) - 3 * k, Y(0.18), 3 * k, 0.58 * R);
+      g.lineWidth = 2 * k; for (let n = 0; n < 6; n++) { const y = -0.13 + n * 0.075, ph = (tick * (0.5 + air) * 0.9 + n * 0.37) % 1, x0 = -1 + ph * 1.5; g.strokeStyle = `rgba(242,163,58,${air * 0.8 * Math.sin(ph * Math.PI)})`; g.beginPath(); for (let u = 0; u <= 1.001; u += 0.1) { const x = x0 + u * 0.42, yy = y + Math.sin(u * 6.3 + n) * 0.012; u ? g.lineTo(X(x), Y(yy)) : g.moveTo(X(x), Y(yy)); } g.stroke(); }
+      g.fillStyle = "#aab2b6"; g.font = `600 ${Math.max(11, Math.round(13 * k))}px Onest, sans-serif`; g.textAlign = "left"; g.fillText("Warm air", X(-1.1), Y(0.25));
+      // the tablet, cut through
+      g.beginPath(); g.moveTo(X(-HALF), Y(base(-HALF))); for (let i = 0; i < M; i++) g.lineTo(X(mid(i)), Y(base(mid(i)))); g.lineTo(X(HALF), Y(base(HALF))); g.lineTo(X(HALF), Y(-1.15)); g.quadraticCurveTo(X(HALF), Y(-1.27), X(HALF - 0.12), Y(-1.27)); g.lineTo(X(-HALF + 0.12), Y(-1.27)); g.quadraticCurveTo(X(-HALF), Y(-1.27), X(-HALF), Y(-1.15)); g.closePath(); g.fillStyle = "#c5cccf"; g.fill();
+      g.fillStyle = "#5b6469"; g.textAlign = "center"; g.fillText("Tablet", X(0), Y(-0.9));
+      // the coat: dried (blue) and still wet (pale, on top)
+      const layer = (lo, hi, fill) => { g.beginPath(); g.moveTo(X(-HALF), Y(base(-HALF) + lo(0) * HS)); for (let i = 0; i < M; i++) g.lineTo(X(mid(i)), Y(base(mid(i)) + lo(i) * HS)); g.lineTo(X(HALF), Y(base(HALF) + lo(M - 1) * HS)); g.lineTo(X(HALF), Y(base(HALF) + hi(M - 1) * HS)); for (let i = M - 1; i >= 0; i--) g.lineTo(X(mid(i)), Y(base(mid(i)) + hi(i) * HS)); g.lineTo(X(-HALF), Y(base(-HALF) + hi(0) * HS)); g.closePath(); g.fillStyle = fill; g.fill(); };
+      layer(() => 0, i => dry[i], "#5468e8"); layer(i => dry[i], i => dry[i] + wet[i], "#dfe5ff");
+      g.setLineDash([4 * k, 5 * k]); g.strokeStyle = "#ffffff70"; g.lineWidth = 1.5 * k; g.beginPath(); g.moveTo(X(-HALF), Y(base(-HALF) + HS)); for (let i = 0; i < M; i++) g.lineTo(X(mid(i)), Y(base(mid(i)) + HS)); g.lineTo(X(HALF), Y(base(HALF) + HS)); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#aab2b6"; g.textAlign = "right"; g.fillText("Target", X(1.08), Y(base(HALF) + HS - 0.015));
+      // the flakes, each at its own lean
+      g.lineWidth = 3.2 * k; bits.forEach(b => { const x = X(b.x), y = Y(base(b.x) + b.h * HS + 0.012), ux = Math.cos(b.a * TILT) * 0.07 * R, uy = Math.sin(b.a * TILT) * 0.07 * R; g.strokeStyle = b.hue; g.beginPath(); g.moveTo(x - ux, y + uy); g.lineTo(x + ux, y - uy); g.stroke(); });
+      // droplets on their way down; some carry a flake
+      drops.forEach(q => { g.globalAlpha = clamp(q.fade); g.fillStyle = "#dfe5ff"; g.beginPath(); g.arc(X(q.x), Y(q.y), (q.flake ? 4.6 : 2.6) * k, 0, 7); g.fill(); if (q.flake) { g.strokeStyle = q.hue; g.lineWidth = 2.4 * k; g.beginPath(); g.moveTo(X(q.x) - 3 * k, Y(q.y) + 1.5 * k); g.lineTo(X(q.x) + 3 * k, Y(q.y) - 1.5 * k); g.stroke(); } }); g.globalAlpha = 1;
+      // the nozzle on its rail
+      g.strokeStyle = "#7d888d"; g.lineWidth = 4 * k; g.beginPath(); g.moveTo(X(-1.1), Y(0.62)); g.lineTo(X(1.1), Y(0.62)); g.stroke(); g.fillStyle = "#c5cccf"; g.fillRect(X(xn) - 0.055 * R, Y(0.62), 0.11 * R, 0.19 * R); g.fillStyle = "#8fa3ff"; g.fillRect(X(xn) - 0.022 * R, Y(0.43), 0.044 * R, 0.06 * R);
     }
     function report() {
-      const s = stats(), [sp, sy, he] = ctl.map(e => +e.value); ["speed", "spray", "heat"].forEach((k, i) => { $("#d-" + k + "-v").textContent = word(i, [sp, sy, he][i]); });
-      $("#d-avg").textContent = Math.round(Math.min(1, s.avg) * 100) + "%"; $("#d-avg-b").style.width = Math.min(1, s.avg) * 100 + "%"; $("#d-even").textContent = Math.round(s.even * 100) + "%"; $("#d-even-b").style.width = s.even * 100 + "%";
-      const m = done ? wettest > 0.16 ? ["Right weight, but it got too wet and tablets stuck", "no"] : (s.even > 0.65 ? ["Good batch. Time for the flakes", "yes"] : ["Right weight, but too uneven. Some would be rejected", "no"]) : s.soaked > 0.16 ? ["Too wet. Tablets are sticking together", "no"] : sp > 78 ? ["Too fast. The coat is getting knocked off", "no"] : s.lost > 0.3 ? ["Too dry. Spray turns to dust before it lands", "no"] : sp < 16 ? ["Too slow. The same tablets keep getting sprayed", "no"] : sy < 6 ? ["Almost nothing is being sprayed", ""] : s.avg > 0.3 && s.even < 0.5 ? ["Uneven so far. Some tablets are being missed", ""] : ["Coating", ""];
-      if (m[0] !== last) { last = m[0]; $("#d-say").textContent = m[0]; $("#d-say").className = "verdict " + m[1]; }
+      const s = stats(), v = ctl.map(e => +e.value); ["pass", "air"].forEach((key, i) => { $("#s-" + key + "-v").textContent = word(i, v[i]); });
+      $("#s-lean").textContent = s.all ? Math.round(s.kept * 100) + "%" : "No flakes yet"; $("#s-lean-b").style.width = s.kept * 100 + "%"; $("#s-coat").textContent = Math.round(Math.min(1, s.coat) * 100) + "%"; $("#s-coat-b").style.width = Math.min(1, s.coat) * 100 + "%";
+      const m = done && s.wetNow < 0.01 ? (s.kept >= 0.6 ? ["Good coat. The flakes kept their lean", "yes"] : ["Enough coat, but it went on too wet. The flakes lost their lean", "no"]) : done ? ["Enough coat is on. It is drying", ""] : s.pooled > 0.5 || (s.all >= 4 && s.kept < 0.55) ? ["Too wet. The flakes are settling flat", "no"] : s.lost > 0.35 ? ["Too dry. The spray dries before it lands", "no"] : v[0] < 1 && v[1] < 1 && s.coat < 0.02 ? ["Spraying", ""] : s.coat < 0.15 ? ["The first light passes", ""] : ["Spraying the coat that carries the flakes", ""];
+      if (m[0] !== last) { last = m[0]; $("#s-say").textContent = m[0]; $("#s-say").className = "verdict " + m[1]; }
     }
-    reset(); draw(); report(); $("#d-reset").addEventListener("click", () => { reset(); draw(); report(); }); ctl.forEach(e => e.addEventListener("input", report)); let n = 0;
+    reset(); draw(); report(); $("#s-reset").addEventListener("click", () => { reset(); draw(); report(); }); ctl.forEach(e => e.addEventListener("input", report)); let n = 0;
     whileVisible(c, () => { step(1 / 60); draw(); if (++n % 8 === 0) report(); });
-    window.SafeDose.drum = { run(sp, sy, he, sec) { ctl.forEach((e, i) => { e.value = [sp, sy, he][i]; }); reset(); let t = 0; while (t < sec && !done) { step(1 / 60); t += 1 / 60; } report(); draw(); const s = stats(), out = P.filter(p => Math.hypot(p.x, p.y) > 1.02 || !isFinite(p.x)).length; return [sp, sy, he, "wettest " + wettest.toFixed(2), "sec " + t.toFixed(0), "avg " + s.avg.toFixed(2), "even " + s.even.toFixed(2), "lost " + s.lost.toFixed(2), "soak " + s.soaked.toFixed(2), "escaped " + out, "top " + Math.max(...P.map(p => p.y)).toFixed(2), last].join(" | "); } };
+    // For testing: sets both sliders, sprays a fresh tablet for up to sec seconds, and says what came out.
+    window.SafeDose.spray = { run(pw, air, sec) { ctl[0].value = pw; ctl[1].value = air; reset(); let t = 0; while (t < sec && !(done && mean(wet) < 0.01)) { step(1 / 60); t += 1 / 60; } report(); draw(); const s = stats(); return [pw, air, "sec " + t.toFixed(0), "coat " + s.coat.toFixed(2), "wet " + s.wetNow.toFixed(2), "flakes " + s.all, "kept " + s.kept.toFixed(2), "lost " + s.lost.toFixed(2), "pooled " + s.pooled.toFixed(2), "bad " + dry.concat(wet).filter(v => !isFinite(v) || v < 0).length, last].join(" | "); } };
   }
 
-  /* ---------- thickness against time (from outputs/27_release_two_models.csv) ---------- */
+  /* ---------- thickness against time, for a coat on one face: about 2 seconds per micrometer if the coat blocks water until it is gone, a third of that if it leaks ---------- */
   {
-    const svg = $("#thick"), s = $("#t-um"), X = u => 60 + u / 20 * 760, Y = t => 300 - t / 70 * 250, A = 37, BL = u => 3 * u, PTS = [[0,0],[1.0,0.4],[2.0,1.2],[3.0,2.1],[5.0,4.7],[8.0,9.4],[10.0,13.1],[15.0,23.2],[20.0,34.4]], LK = u => { const i = Math.max(1, PTS.findIndex(p => p[0] >= u)), [a, b] = [PTS[i - 1], PTS[i]]; return a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]); };
+    const svg = $("#thick"), s = $("#t-um"), TOP = 40, PLAN = 17, X = u => 60 + u / TOP * 760, Y = t => 300 - t / 90 * 250, A = 37, BL = u => 2 * u, LK = u => 2 * u / 3;
     function go() {
-      const u = +s.value, line = f => { let d = ""; for (let k = 0; k <= 20; k += 0.5) d += (d ? "L" : "M") + X(k) + " " + Y(f(k)); return d; }, b = BL(u), l = LK(u);
-      svg.innerHTML = [0, 20, 40, 60].map(t => `<path d="M60 ${Y(t)}H820" stroke="#d3d9db"/><text x="50" y="${Y(t) + 5}" text-anchor="end" font-size="15" fill="#5b6469">${t} s</text>`).join("") + [0, 5, 10, 15, 20].map(k => `<text x="${X(k)}" y="326" text-anchor="middle" font-size="15" fill="#5b6469">${k} µm</text>`).join("")
-        + `<path d="M60 ${Y(A)}H820" stroke="#e0332b" stroke-width="2" stroke-dasharray="6 5"/><text x="66" y="${Y(A) - 9}" font-size="15" font-weight="600" fill="#14161c">Our limit, ${A} seconds</text><path d="${line(BL)}" fill="none" stroke="#14161c" stroke-width="2.5"/><path d="${line(LK)}" fill="none" stroke="#1b2be0" stroke-width="2.5"/><text x="828" y="${Y(BL(20)) + 5}" font-size="15" font-weight="600" fill="#14161c">Coat blocks water</text><text x="828" y="${Y(LK(20)) + 5}" font-size="15" font-weight="600" fill="#14161c">Coat leaks</text>
+      const u = +s.value, line = f => { let d = ""; for (let k = 0; k <= TOP; k += 0.5) d += (d ? "L" : "M") + X(k) + " " + Y(f(k)); return d; }, b = BL(u), l = LK(u);
+      svg.innerHTML = [0, 20, 40, 60, 80].map(t => `<path d="M60 ${Y(t)}H820" stroke="#d3d9db"/><text x="50" y="${Y(t) + 5}" text-anchor="end" font-size="15" fill="#5b6469">${t} s</text>`).join("") + [0, 10, 20, 30, 40].map(k => `<text x="${X(k)}" y="326" text-anchor="middle" font-size="15" fill="#5b6469">${k} µm</text>`).join("")
+        + `<path d="M60 ${Y(A)}H820" stroke="#e0332b" stroke-width="2" stroke-dasharray="6 5"/><text x="66" y="${Y(A) - 9}" font-size="15" font-weight="600" fill="#14161c">Our limit, ${A} seconds</text><path d="${line(BL)}" fill="none" stroke="#14161c" stroke-width="2.5"/><path d="${line(LK)}" fill="none" stroke="#1b2be0" stroke-width="2.5"/><text x="828" y="${Y(BL(TOP)) + 5}" font-size="15" font-weight="600" fill="#14161c">Coat blocks water</text><text x="828" y="${Y(LK(TOP)) + 5}" font-size="15" font-weight="600" fill="#14161c">Coat leaks</text>
         <path d="M${X(u)} 40V300" stroke="#5b6469" stroke-dasharray="3 4"/><circle cx="${X(u)}" cy="${Y(b)}" r="7" fill="#14161c" stroke="#f3f5f5" stroke-width="2"/><circle cx="${X(u)}" cy="${Y(l)}" r="7" fill="#1b2be0" stroke="#f3f5f5" stroke-width="2"/><text x="440" y="352" text-anchor="middle" font-size="15" fill="#5b6469">Total coat thickness</text>`;
-      $("#t-um-v").textContent = u + " µm"; $("#t-text").textContent = `About ${Math.round(b)} seconds late if the coat blocks water, or about ${Math.round(l)} if it leaks. ${b <= A ? (+u === 4.5 ? "This is the coat we have planned, well inside the limit." : "Inside the limit.") : "That could be over the limit."}`;
+      $("#t-um-v").textContent = u + " µm"; $("#t-text").textContent = `About ${Math.round(b)} seconds late if the coat blocks water, or about ${Math.round(l)} if it leaks. ${b <= A ? (u === PLAN ? "This is the coat we have planned. It is inside the limit, with little to spare if the coat blocks water." : "Inside the limit.") : l <= A ? "That is over the limit if the coat blocks water, and inside it if the coat leaks." : "That is over the limit either way."}`;
     }
     s.addEventListener("input", go); go();
   }
