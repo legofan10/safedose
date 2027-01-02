@@ -9,7 +9,7 @@
       tilt: [-0.85, 0.35, 0.7, 0, "Tilt it and a different set of flakes lights up. The place stays put while the flash changes."],
       edge: [-1.42, 0.2, 0.74, 0, "From the side you can’t see the coat at all. It follows the curve of the tablet."],
       close: [-0.55, 0.12, 2.7, 0, "Up close, each flake is a small, flat plate with its own shape and its own slight lean."],
-      layers: [-1.12, 0.3, 0.56, 1, "The clear under-layer, the flakes and the glaze. We’ve pulled them far apart here. Together they are about two hundredths of a millimeter thick."] };
+      layers: [-1.12, 0.3, 0.56, 1, "The clear under-layer, the flakes and the glaze. We’ve pulled them far apart here. Together they are about a hundredth of a millimeter thick."] };
     const now = { rx: -0.5, ry: -0.5, s: 0.7, a: 0 }; let goal = V.front, free = false;
     const set = k => { goal = V[k]; free = false; txt.textContent = goal[4]; btn.forEach(b => b.setAttribute("aria-pressed", b.dataset.v === k)); };
     btn.forEach(b => b.addEventListener("click", () => set(b.dataset.v))); set("front");
@@ -22,7 +22,7 @@
 
   /* ---------- true-scale slice: everything in micrometers ---------- */
   {
-    const c = $("#c-scale"), z = $("#zoom"), out = $("#zoom-out"), txt = $("#zoom-text"), W0 = 16000, W1 = 70, UNDER = 12, CARRY = 3, GLAZE = 2, R = 24850;   // planned sizes in micrometers: seal and dried droplets, the coat that carries the flakes, the glaze (about 17 in all)
+    const c = $("#c-scale"), z = $("#zoom"), out = $("#zoom-out"), txt = $("#zoom-text"), W0 = 16000, W1 = 70, UNDER = 5, CARRY = 3, GLAZE = 2, R = 24850;   // planned sizes in micrometers: the clear undercoat, the coat that carries the flakes, the glaze (about 10 in all)
     const rough = x => 1.1 * Math.sin(x / 23) + 0.7 * Math.sin(x / 9.1 + 1) + 0.3 * Math.sin(x / 3.7 + 2), dome = x => -x * x / (2 * R), surf = x => dome(x) + rough(x), bumps = x => 2.6 * Math.sin(x / 95) + 1.5 * Math.sin(x / 52) + 0.6 * Math.sin(x / 17), under = x => surf(x) + UNDER + bumps(x);
     const r = rng(12), fl = [{ x: 4, w: 240, c: 0 }]; for (let x = 520; x < 6000; x += 450 + r() * 700) [1, -1].forEach(s => fl.push({ x: s * (x + r() * 150), w: 200 + r() * 200, c: Math.floor(r() * 4) }));
     // Each flake lies on the bumps under it, so its lean is the slope of those bumps across its own width (about a degree or two).
@@ -46,10 +46,10 @@
       round(120, 35, "A human hair, cut across", "#5a4a42"); round(-9, 3.8, "A red blood cell", "#e0332b");
       g.font = "600 14px Onest"; g.textAlign = "left";
       const lab = (s, x, y) => { g.fillStyle = "#14161cc0"; const m = g.measureText(s).width; x = Math.min(x, w - m - 14); g.fillRect(x - 8, y - 16, m + 16, 23); g.fillStyle = "#fff"; g.fillText(s, x, y); };
-      if (W < 150) { const x = W * 0.3, at = X(x) - 30; lab("Glaze", at, Y(topc(x) - GLAZE / 2) + 5); lab(w < 520 ? "Flake coat" : "Coat that carries the flakes", at, Y((topc(x) - GLAZE + under(x)) / 2) + 5); lab(w < 520 ? "Dried droplets" : "Dried droplets and seal", at, Y((surf(x) + under(x)) / 2) + 5); lab("Tablet", at, Math.min(h - 40, Y(surf(x) - 3) + 5)); lab("Mica flake", X(-W * 0.3), Y(fl[0].y - W * 0.3 * Math.tan(rad(fl[0].lean))) + 26); }
+      if (W < 150) { const x = W * 0.3, at = X(x) - 30; lab("Glaze", at, Y(topc(x) - GLAZE / 2) + 5); lab(w < 520 ? "Flake coat" : "Coat that carries the flakes", at, Y((topc(x) - GLAZE + under(x)) / 2) + 5); lab(w < 520 ? "Undercoat" : "Clear undercoat (dried droplets)", at, Y((surf(x) + under(x)) / 2) + 5); lab("Tablet", at, Math.min(h - 40, Y(surf(x) - 3) + 5)); lab("Mica flake", X(-W * 0.3), Y(fl[0].y - W * 0.3 * Math.tan(rad(fl[0].lean))) + 26); }
       const nice = [5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5].find(n => n * k < w * 0.24) || 5; g.fillStyle = "#fff"; g.fillRect(24, h - 28, nice * k, 3); g.fillText(nice >= 1000 ? nice / 1000 + " mm" : nice + " µm", 24, h - 37);
       out.textContent = Math.round(W0 / W) + "×"; z.setAttribute("aria-valuetext", out.textContent);
-      txt.textContent = W > 5000 ? "The whole tablet, about 13 mm across. The coat is already on its top face." : W > 900 ? "Still no coat to see. The flakes are starting to show as thin colored lines." : W > 300 ? "There it is, a thin skin over the top face. A human hair is about four times as thick." : W > 150 ? "The flakes are wide and very thin, so they lie almost flat. Almost is the useful part." : "Now you can see the layers. The flake rests on the bumps of dried droplets under it, so it leans a little, and the glaze covers it.";
+      txt.textContent = W > 5000 ? "The whole tablet, about 13 mm across. The coat is already on its top face." : W > 900 ? "Still no coat to see. The flakes are starting to show as thin colored lines." : W > 300 ? "There it is, a thin skin over the top face. A human hair is about seven times as thick." : W > 150 ? "The flakes are wide and very thin, so they lie almost flat. Almost is the useful part." : "Now you can see the layers. The flake rests on the bumps of dried droplets under it, so it leans a little, and the glaze covers it.";
     }
     z.addEventListener("input", draw); addEventListener("resize", draw); draw(); document.fonts && document.fonts.ready.then(draw); window.SafeDose.zoom = v => { z.value = v; draw(); };
   }
